@@ -1,0 +1,685 @@
+openapi: 3.1.0
+info:
+  # Do not change the title, if the title changes, the import paths will be broken
+  title: Api
+  version: 0.1.0
+  description: AI Contract Summarizer API
+servers:
+  - url: /api
+    description: Base API path
+tags:
+  - name: health
+    description: Health operations
+  - name: contracts
+    description: Contract analysis operations
+paths:
+  /healthz:
+    get:
+      operationId: healthCheck
+      tags: [health]
+      summary: Health check
+      description: Returns server health status
+      responses:
+        "200":
+          description: Healthy
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthStatus"
+
+  /contracts:
+    get:
+      operationId: listContracts
+      tags: [contracts]
+      summary: List all analyzed contracts
+      responses:
+        "200":
+          description: List of contracts
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Contract"
+    post:
+      operationId: createContract
+      tags: [contracts]
+      summary: Upload and analyze a contract
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/ContractUpload"
+      responses:
+        "201":
+          description: Contract created and analyzed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Contract"
+        "400":
+          description: Invalid file
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+
+  /contracts/stats:
+    get:
+      operationId: getContractStats
+      tags: [contracts]
+      summary: Get aggregated contract statistics
+      responses:
+        "200":
+          description: Contract statistics
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ContractStats"
+
+  /contracts/{id}:
+    get:
+      operationId: getContract
+      tags: [contracts]
+      summary: Get a contract with full analysis
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Contract with full analysis
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Contract"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+    delete:
+      operationId: deleteContract
+      tags: [contracts]
+      summary: Delete a contract
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+
+  /contracts/{id}/fix-checkout:
+    post:
+      operationId: createFixCheckout
+      tags: [contracts]
+      summary: Create a Stripe checkout session to pay for the contract fix
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FixCheckoutInput"
+      responses:
+        "200":
+          description: Checkout session created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FixCheckoutResponse"
+        "400":
+          description: Contract not eligible for fixing
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+
+  /contracts/{id}/confirm-fix:
+    post:
+      operationId: confirmFix
+      tags: [contracts]
+      summary: Confirm payment and generate the corrected contract
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FixConfirmInput"
+      responses:
+        "200":
+          description: Fix generated, returns the updated contract
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Contract"
+        "402":
+          description: Payment not completed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+
+  /contracts/{id}/revenuecat-unlock:
+    post:
+      operationId: revenuecatUnlock
+      tags: [contracts]
+      summary: Unlock premium for a contract via a verified RevenueCat entitlement (mobile)
+      description: >-
+        Mobile (RevenueCat) counterpart to confirm-fix. The client sends its
+        RevenueCat app user id; the server verifies the "premium" entitlement is
+        active with RevenueCat before unlocking. Idempotent.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RevenueCatUnlockInput"
+      responses:
+        "200":
+          description: Entitlement verified, returns the updated contract
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Contract"
+        "402":
+          description: No active premium entitlement for this RevenueCat user
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+
+  /contracts/{id}/fixed-document:
+    get:
+      operationId: getFixedDocument
+      tags: [contracts]
+      summary: Download the corrected contract as a plain-text document
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: The corrected contract document
+          content:
+            text/plain:
+              schema:
+                type: string
+        "403":
+          description: Fix not paid for
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+
+  /contracts/{id}/analyze-checkout:
+    post:
+      operationId: createAnalyzeCheckout
+      tags: [contracts]
+      summary: Create a Stripe checkout session to pay for analyzing a large contract
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Checkout session created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FixCheckoutResponse"
+        "400":
+          description: Contract does not require payment to analyze
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+
+  /contracts/{id}/confirm-analyze:
+    post:
+      operationId: confirmAnalyze
+      tags: [contracts]
+      summary: Confirm payment and run the AI analysis for a large contract
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FixConfirmInput"
+      responses:
+        "200":
+          description: Analysis complete, returns the updated contract
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Contract"
+        "402":
+          description: Payment not completed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+
+  /contracts/{id}/messages:
+    get:
+      operationId: listContractMessages
+      tags: [contracts]
+      summary: List the Q&A conversation for a contract
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: The contract's Q&A messages, oldest first
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ContractMessage"
+        "403":
+          description: Q&A is locked; premium has not been unlocked for this contract
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+    post:
+      operationId: askContractQuestion
+      tags: [contracts]
+      summary: Ask an AI question about a contract (premium)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AskQuestionInput"
+      responses:
+        "200":
+          description: The user question and the AI answer that were persisted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AskQuestionResponse"
+        "400":
+          description: Invalid question
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "403":
+          description: Q&A is locked; premium has not been unlocked for this contract
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+
+components:
+  schemas:
+    HealthStatus:
+      type: object
+      properties:
+        status:
+          type: string
+      required:
+        - status
+
+    ContractUpload:
+      type: object
+      properties:
+        file:
+          type: string
+          format: binary
+      required:
+        - file
+
+    RedFlag:
+      type: object
+      properties:
+        id:
+          type: integer
+        contractId:
+          type: integer
+        severity:
+          type: string
+          enum: [low, medium, high, critical]
+        clause:
+          type: string
+        explanation:
+          type: string
+        category:
+          type: string
+      required:
+        - id
+        - contractId
+        - severity
+        - clause
+        - explanation
+        - category
+
+    KeyDate:
+      type: object
+      properties:
+        id:
+          type: integer
+        contractId:
+          type: integer
+        description:
+          type: string
+        date:
+          type: ["string", "null"]
+        type:
+          type: string
+      required:
+        - id
+        - contractId
+        - description
+        - date
+        - type
+
+    MissingClause:
+      type: object
+      properties:
+        id:
+          type: integer
+        contractId:
+          type: integer
+        name:
+          type: string
+        description:
+          type: string
+        severity:
+          type: string
+          enum: [suggested, recommended, critical]
+      required:
+        - id
+        - contractId
+        - name
+        - description
+        - severity
+
+    Contract:
+      type: object
+      properties:
+        id:
+          type: integer
+        filename:
+          type: string
+        fileType:
+          type: string
+        uploadedAt:
+          type: string
+          format: date-time
+        status:
+          type: string
+          enum: [processing, payment_required, complete, error]
+        fileSize:
+          type: ["integer", "null"]
+        summary:
+          type: ["string", "null"]
+        riskScore:
+          type: ["integer", "null"]
+        riskLevel:
+          type: ["string", "null"]
+        contractType:
+          type: ["string", "null"]
+        parties:
+          type: ["string", "null"]
+        fixPaid:
+          type: boolean
+        fixedText:
+          type: ["string", "null"]
+        redFlags:
+          type: array
+          items:
+            $ref: "#/components/schemas/RedFlag"
+        keyDates:
+          type: array
+          items:
+            $ref: "#/components/schemas/KeyDate"
+        missingClauses:
+          type: array
+          items:
+            $ref: "#/components/schemas/MissingClause"
+      required:
+        - id
+        - filename
+        - fileType
+        - uploadedAt
+        - status
+        - fileSize
+        - summary
+        - riskScore
+        - riskLevel
+        - contractType
+        - parties
+        - fixPaid
+        - fixedText
+        - redFlags
+        - keyDates
+        - missingClauses
+
+    RiskDistribution:
+      type: object
+      properties:
+        low:
+          type: integer
+        medium:
+          type: integer
+        high:
+          type: integer
+        critical:
+          type: integer
+      required:
+        - low
+        - medium
+        - high
+        - critical
+
+    ContractStats:
+      type: object
+      properties:
+        totalContracts:
+          type: integer
+        averageRiskScore:
+          type: number
+        riskDistribution:
+          $ref: "#/components/schemas/RiskDistribution"
+        totalRedFlags:
+          type: integer
+        recentContracts:
+          type: array
+          items:
+            $ref: "#/components/schemas/Contract"
+      required:
+        - totalContracts
+        - averageRiskScore
+        - riskDistribution
+        - totalRedFlags
+        - recentContracts
+
+    FixConfirmInput:
+      type: object
+      properties:
+        sessionId:
+          type: string
+      required:
+        - sessionId
+
+    RevenueCatUnlockInput:
+      type: object
+      properties:
+        appUserId:
+          type: string
+          minLength: 1
+          description: The RevenueCat app user id whose premium entitlement to verify.
+      required:
+        - appUserId
+
+    FixCheckoutInput:
+      type: object
+      properties:
+        returnUrl:
+          type: string
+          description: >-
+            Optional native deep-link the checkout should redirect back to when
+            payment completes or is cancelled. When provided (mobile apps), the
+            Stripe success/cancel URLs bounce to this URL so the in-app browser
+            can return deterministically instead of relying on polling.
+
+    FixCheckoutResponse:
+      type: object
+      properties:
+        url:
+          type: string
+        sessionId:
+          type: string
+      required:
+        - url
+        - sessionId
+
+    ContractMessage:
+      type: object
+      properties:
+        id:
+          type: integer
+        contractId:
+          type: integer
+        role:
+          type: string
+          enum: [user, assistant]
+        content:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - contractId
+        - role
+        - content
+        - createdAt
+
+    AskQuestionInput:
+      type: object
+      properties:
+        question:
+          type: string
+          minLength: 1
+      required:
+        - question
+
+    AskQuestionResponse:
+      type: object
+      properties:
+        userMessage:
+          $ref: "#/components/schemas/ContractMessage"
+        assistantMessage:
+          $ref: "#/components/schemas/ContractMessage"
+      required:
+        - userMessage
+        - assistantMessage
+
+    ApiError:
+      type: object
+      properties:
+        error:
+          type: string
+      required:
+        - error

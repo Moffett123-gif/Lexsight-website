@@ -1,0 +1,31 @@
+kind = "web"
+previewPath = "/"
+title = "AI Contract Summarizer"
+version = "1.0.0"
+id = "artifacts/contract-summarizer"
+router = "path"
+
+[[integratedSkills]]
+name = "react-vite"
+version = "1.0.0"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 25001
+
+[services.development]
+run = "pnpm --filter @workspace/contract-summarizer run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/contract-summarizer", "run", "build" ]
+publicDir = "artifacts/contract-summarizer/dist/public"
+serve = "static"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "25001"
+BASE_PATH = "/"
