@@ -2,6 +2,8 @@ import { Switch, Route, Router as WouterRouter, Link, useLocation } from "wouter
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { ThemeProvider } from "@/components/theme-provider";
+import { ThemeToggle } from "@/components/theme-toggle";
 import { FileText, LayoutDashboard, ShieldCheck, ChevronRight } from "lucide-react";
 import { useState } from "react";
 import NotFound from "@/pages/not-found";
@@ -81,6 +83,15 @@ function Layout({ children }: { children: React.ReactNode }) {
           })}
         </nav>
 
+        {/* Theme switcher */}
+        <div
+          className={`mt-auto border-t border-sidebar-border py-3 ${
+            expanded ? "px-2" : "flex justify-center"
+          }`}
+        >
+          <ThemeToggle expanded={expanded} />
+        </div>
+
         {/* Footer */}
         {expanded && (
           <div className="px-5 py-4 border-t border-sidebar-border">
@@ -113,14 +124,16 @@ function Router() {
 
 function App() {
   return (
-    <QueryClientProvider client={queryClient}>
-      <TooltipProvider>
-        <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, "")}>
-          <Router />
-        </WouterRouter>
-        <Toaster />
-      </TooltipProvider>
-    </QueryClientProvider>
+    <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
+      <QueryClientProvider client={queryClient}>
+        <TooltipProvider>
+          <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, "")}>
+            <Router />
+          </WouterRouter>
+          <Toaster />
+        </TooltipProvider>
+      </QueryClientProvider>
+    </ThemeProvider>
   );
 }
 
