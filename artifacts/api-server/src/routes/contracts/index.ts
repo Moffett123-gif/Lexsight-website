@@ -2,7 +2,7 @@ import { Router, type IRouter } from "express";
 import multer from "multer";
 import pdfParse from "pdf-parse";
 import mammoth from "mammoth";
-import { eq, avg, count, sql } from "drizzle-orm";
+import { eq, avg, count, sql, isNull, and, inArray } from "drizzle-orm";
 import { db } from "@workspace/db";
 import {
   contractsTable,
@@ -27,6 +27,7 @@ import {
   ListContractMessagesParams,
   AskContractQuestionParams,
   AskContractQuestionBody,
+  SetFavoriteBody,
 } from "@workspace/api-zod";
 import {
   analyzeContract,
@@ -37,6 +38,12 @@ import {
 import { getUncachableStripeClient, isStripeLiveMode } from "../../lib/stripeClient";
 import { getPublicAppUrl } from "../../lib/publicUrl";
 import { hasActivePremiumEntitlement } from "../../lib/revenueCatVerify";
+import {
+  optionalAuth,
+  requireAuth,
+  type AuthenticatedRequest,
+  type AuthUser,
+} from "../../lib/auth";
 
 const router: IRouter = Router();
 
@@ -45,6 +52,14 @@ const router: IRouter = Router();
 const FREE_SIZE_LIMIT = 5 * 1024 * 1024;
 const MAX_SIZE_LIMIT = 25 * 1024 * 1024;
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: MAX_SIZE_LIMIT } });
+
+function canAccessContract(
+  contract: { userId: number | null },
+  user?: AuthUser,
+): boolean {
+  if (user) return contract.userId === user.id;
+  return contract.userId == null;
+}
 
 async function getContractWithRelations(id: number) {
   const contract = await db.query.contractsTable.findFirst({
@@ -128,9 +143,19 @@ async function runAnalysisAndStore(contractId: number, rawText: string): Promise
 }
 
 // GET /contracts
-router.get("/contracts", async (req, res): Promise<void> => {
-  const contracts = await db.select().from(contractsTable).orderBy(contractsTable.uploadedAt);
-  
+router.get("/contracts", optionalAuth, async (req: AuthenticatedRequest, res): Promise<void> => {
+  const contracts = req.user
+    ? await db
+        .select()
+        .from(contractsTable)
+        .where(eq(contractsTable.userId, req.user.id))
+        .orderBy(contractsTable.uploadedAt)
+    : await db
+        .select()
+        .from(contractsTable)
+        .where(isNull(contractsTable.userId))
+        .orderBy(contractsTable.uploadedAt);
+
   const contractsWithRelations = await Promise.all(
     contracts.map(async (c) => {
       const [redFlags, keyDates, missingClauses] = await Promise.all([
@@ -150,13 +175,28 @@ router.get("/contracts", async (req, res): Promise<void> => {
 });
 
 // GET /contracts/stats
-router.get("/contracts/stats", async (req, res): Promise<void> => {
-  const [totalResult, avgResult, redFlagCount, allContracts] = await Promise.all([
-    db.select({ count: count() }).from(contractsTable),
-    db.select({ avg: avg(contractsTable.riskScore) }).from(contractsTable).where(sql`${contractsTable.riskScore} IS NOT NULL`),
-    db.select({ count: count() }).from(redFlagsTable),
-    db.select().from(contractsTable).orderBy(contractsTable.uploadedAt),
+router.get("/contracts/stats", optionalAuth, async (req: AuthenticatedRequest, res): Promise<void> => {
+  const ownerFilter = req.user
+    ? eq(contractsTable.userId, req.user.id)
+    : isNull(contractsTable.userId);
+
+  const [totalResult, avgResult, allContracts] = await Promise.all([
+    db.select({ count: count() }).from(contractsTable).where(ownerFilter),
+    db
+      .select({ avg: avg(contractsTable.riskScore) })
+      .from(contractsTable)
+      .where(and(ownerFilter, sql`${contractsTable.riskScore} IS NOT NULL`)),
+    db.select().from(contractsTable).where(ownerFilter).orderBy(contractsTable.uploadedAt),
   ]);
+
+  const contractIds = allContracts.map((c) => c.id);
+  const redFlagCount =
+    contractIds.length === 0
+      ? [{ count: 0 }]
+      : await db
+          .select({ count: count() })
+          .from(redFlagsTable)
+          .where(inArray(redFlagsTable.contractId, contractIds));
 
   const totalContracts = Number(totalResult[0]?.count ?? 0);
   const averageRiskScore = Number(avgResult[0]?.avg ?? 0);
@@ -166,7 +206,7 @@ router.get("/contracts/stats", async (req, res): Promise<void> => {
   const riskDist = await db
     .select({ riskLevel: contractsTable.riskLevel, cnt: count() })
     .from(contractsTable)
-    .where(sql`${contractsTable.riskLevel} IS NOT NULL`)
+    .where(and(ownerFilter, sql`${contractsTable.riskLevel} IS NOT NULL`))
     .groupBy(contractsTable.riskLevel);
 
   const distribution = { low: 0, medium: 0, high: 0, critical: 0 };
@@ -203,6 +243,7 @@ router.get("/contracts/stats", async (req, res): Promise<void> => {
 const uploadSingle = upload.single("file");
 router.post(
   "/contracts",
+  optionalAuth,
   (req, res, next) => {
     uploadSingle(req, res, (err) => {
       if (err) {
@@ -216,7 +257,7 @@ router.post(
       next();
     });
   },
-  async (req, res): Promise<void> => {
+  async (req: AuthenticatedRequest, res): Promise<void> => {
     if (!req.file) {
       res.status(400).json({ error: "No file uploaded" });
       return;
@@ -230,6 +271,7 @@ router.post(
   const [contract] = await db
     .insert(contractsTable)
     .values({
+      userId: req.user?.id ?? null,
       filename: originalname,
       fileType: mimetype,
       status: "processing",
@@ -290,7 +332,7 @@ router.post(
 });
 
 // GET /contracts/:id
-router.get("/contracts/:id", async (req, res): Promise<void> => {
+router.get("/contracts/:id", optionalAuth, async (req: AuthenticatedRequest, res): Promise<void> => {
   const raw = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
   const params = GetContractParams.safeParse({ id: parseInt(raw, 10) });
   if (!params.success) {
@@ -299,7 +341,7 @@ router.get("/contracts/:id", async (req, res): Promise<void> => {
   }
 
   const result = await getContractWithRelations(params.data.id);
-  if (!result) {
+  if (!result || !canAccessContract(result, req.user)) {
     res.status(404).json({ error: "Contract not found" });
     return;
   }
@@ -308,11 +350,19 @@ router.get("/contracts/:id", async (req, res): Promise<void> => {
 });
 
 // DELETE /contracts/:id
-router.delete("/contracts/:id", async (req, res): Promise<void> => {
+router.delete("/contracts/:id", optionalAuth, async (req: AuthenticatedRequest, res): Promise<void> => {
   const raw = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
   const params = DeleteContractParams.safeParse({ id: parseInt(raw, 10) });
   if (!params.success) {
     res.status(400).json({ error: params.error.message });
+    return;
+  }
+
+  const existing = await db.query.contractsTable.findFirst({
+    where: eq(contractsTable.id, params.data.id),
+  });
+  if (!existing || !canAccessContract(existing, req.user)) {
+    res.status(404).json({ error: "Contract not found" });
     return;
   }
 
@@ -328,6 +378,42 @@ router.delete("/contracts/:id", async (req, res): Promise<void> => {
 
   res.sendStatus(204);
 });
+
+// PATCH /contracts/:id/favorite
+router.patch(
+  "/contracts/:id/favorite",
+  requireAuth,
+  async (req: AuthenticatedRequest, res): Promise<void> => {
+    const raw = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
+    const id = parseInt(raw, 10);
+    if (Number.isNaN(id)) {
+      res.status(400).json({ error: "Invalid contract id" });
+      return;
+    }
+
+    const body = SetFavoriteBody.safeParse(req.body);
+    if (!body.success) {
+      res.status(400).json({ error: "isFavorite boolean is required" });
+      return;
+    }
+
+    const existing = await db.query.contractsTable.findFirst({
+      where: eq(contractsTable.id, id),
+    });
+    if (!existing || existing.userId !== req.user!.id) {
+      res.status(404).json({ error: "Contract not found" });
+      return;
+    }
+
+    await db
+      .update(contractsTable)
+      .set({ isFavorite: body.data.isFavorite })
+      .where(eq(contractsTable.id, id));
+
+    const result = await getContractWithRelations(id);
+    res.json(result);
+  },
+);
 
 const FIX_PRODUCT_KIND = "contract_fix";
 const ANALYSIS_PRODUCT_KIND = "large_analysis";

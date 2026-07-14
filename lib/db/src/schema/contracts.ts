@@ -1,9 +1,11 @@
-import { pgTable, text, serial, timestamp, integer, jsonb, boolean } from "drizzle-orm/pg-core";
+import { pgTable, text, serial, timestamp, integer, boolean } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod/v4";
+import { usersTable } from "./users";
 
 export const contractsTable = pgTable("contracts", {
   id: serial("id").primaryKey(),
+  userId: integer("user_id").references(() => usersTable.id, { onDelete: "set null" }),
   filename: text("filename").notNull(),
   fileType: text("file_type").notNull(),
   status: text("status").notNull().default("processing"),
@@ -15,6 +17,7 @@ export const contractsTable = pgTable("contracts", {
   rawText: text("raw_text"),
   fixedText: text("fixed_text"),
   fixPaid: boolean("fix_paid").notNull().default(false),
+  isFavorite: boolean("is_favorite").notNull().default(false),
   fixCheckoutSessionId: text("fix_checkout_session_id"),
   fileSize: integer("file_size"),
   analyzeCheckoutSessionId: text("analyze_checkout_session_id"),

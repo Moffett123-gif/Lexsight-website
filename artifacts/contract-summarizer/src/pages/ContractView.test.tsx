@@ -49,6 +49,7 @@ function seedContract({ fixPaid, hasIssues }: SeedOptions) {
     riskScore: 62,
     riskLevel: "high",
     fixPaid,
+    isFavorite: false,
     fileSize: 1024,
     uploadedAt: "2026-01-01T00:00:00.000Z",
     redFlags: hasIssues
@@ -146,6 +147,7 @@ describe("ContractView premium gating", () => {
         riskScore: null,
         riskLevel: null,
         fixPaid: false,
+        isFavorite: false,
         fileSize: 8 * 1024 * 1024,
         uploadedAt: "2026-01-01T00:00:00.000Z",
         redFlags: [],

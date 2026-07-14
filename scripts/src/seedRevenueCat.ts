@@ -29,17 +29,17 @@ import {
 const PROJECT_NAME = "LexSight AI";
 
 // One-time full-unlock product (non-consumable: buy once, own forever, restorable).
-const PRODUCT_IDENTIFIER = "lexsight_premium_unlock";
+const PRODUCT_IDENTIFIER = "premium_unlock";
 // Play Store one-time purchase products use a plain SKU (no ":basePlanId" suffix).
-const PLAY_STORE_PRODUCT_IDENTIFIER = "lexsight_premium_unlock";
+const PLAY_STORE_PRODUCT_IDENTIFIER = "premium_unlock";
 
 const PRODUCT_DISPLAY_NAME = "LexSight Premium Unlock";
 const PRODUCT_USER_FACING_TITLE = "Premium Unlock";
 
 const APP_STORE_APP_NAME = "LexSight AI (iOS)";
-const APP_STORE_BUNDLE_ID = "com.lexsight.ai";
+const APP_STORE_BUNDLE_ID = "com.applicationsforall.lexsight";
 const PLAY_STORE_APP_NAME = "LexSight AI (Android)";
-const PLAY_STORE_PACKAGE_NAME = "com.lexsight.ai";
+const PLAY_STORE_PACKAGE_NAME = "com.applicationsforall.lexsight";
 
 const ENTITLEMENT_IDENTIFIER = "premium";
 const ENTITLEMENT_DISPLAY_NAME = "Premium Access";

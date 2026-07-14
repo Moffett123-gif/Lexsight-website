@@ -12,6 +12,7 @@ import {
   Cell,
 } from "recharts";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 
 const RISK_COLORS: Record<string, string> = {
@@ -30,9 +31,9 @@ const RISK_BADGE: Record<string, string> = {
 
 function StatCard({ label, value, icon: Icon, sub }: { label: string; value: string | number; icon: React.ElementType; sub?: string }) {
   return (
-    <div className="bg-card border border-border rounded-lg p-5 flex items-start gap-4">
-      <div className="w-10 h-10 rounded bg-muted flex items-center justify-center shrink-0">
-        <Icon className="w-5 h-5 text-muted-foreground" />
+    <div className="card-elevated rounded-xl p-5 flex items-start gap-4 hover:shadow-md transition-shadow">
+      <div className="w-11 h-11 rounded-lg bg-primary/10 flex items-center justify-center shrink-0">
+        <Icon className="w-5 h-5 text-primary" />
       </div>
       <div>
         <p className="text-2xl font-bold text-foreground" data-testid={`stat-${label.toLowerCase().replace(/ /g, "-")}`}>{value}</p>
@@ -77,11 +78,11 @@ export default function Dashboard() {
   const riskLevelFromScore = avgRisk >= 76 ? "critical" : avgRisk >= 51 ? "high" : avgRisk >= 26 ? "medium" : "low";
 
   return (
-    <div className="flex-1 p-8 max-w-5xl mx-auto w-full">
+    <div className="flex-1 px-6 sm:px-8 py-10 sm:py-12 max-w-5xl mx-auto w-full">
       <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35 }}>
         <div className="mb-8">
-          <h1 className="text-2xl font-bold text-foreground" data-testid="heading-dashboard">Dashboard</h1>
-          <p className="text-muted-foreground text-sm mt-1">Overview of all contracts analyzed through LexSight AI.</p>
+          <h1 className="text-3xl font-bold text-foreground tracking-tight" data-testid="heading-dashboard">Dashboard</h1>
+          <p className="text-muted-foreground text-base mt-2">Overview of contracts analyzed through LexSight AI.</p>
         </div>
 
         {/* Stats row */}
@@ -107,7 +108,7 @@ export default function Dashboard() {
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
           {/* Risk Distribution Chart */}
-          <div className="bg-card border border-border rounded-lg p-6" data-testid="chart-risk-distribution">
+          <div className="card-elevated rounded-xl p-6" data-testid="chart-risk-distribution">
             <h2 className="text-sm font-semibold text-foreground mb-1">Risk Distribution</h2>
             <p className="text-xs text-muted-foreground mb-5">Contracts by risk level</p>
             {stats.totalContracts === 0 ? (
@@ -142,7 +143,7 @@ export default function Dashboard() {
           </div>
 
           {/* Risk breakdown numbers */}
-          <div className="bg-card border border-border rounded-lg p-6">
+          <div className="card-elevated rounded-xl p-6">
             <h2 className="text-sm font-semibold text-foreground mb-1">By Risk Level</h2>
             <p className="text-xs text-muted-foreground mb-5">Count and proportion of each risk tier</p>
             <div className="space-y-3">
@@ -174,7 +175,7 @@ export default function Dashboard() {
         {stats.recentContracts.length > 0 && (
           <div>
             <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider mb-3">Recent Contracts</h2>
-            <div className="bg-card border border-border rounded-lg overflow-hidden">
+            <div className="card-elevated rounded-xl overflow-hidden">
               {stats.recentContracts.map((contract, idx) => (
                 <motion.div
                   key={contract.id}
@@ -209,16 +210,15 @@ export default function Dashboard() {
         )}
 
         {stats.totalContracts === 0 && (
-          <div className="text-center py-16">
-            <ShieldCheck className="w-12 h-12 text-muted-foreground mx-auto mb-3 opacity-40" />
-            <p className="text-muted-foreground text-sm">No contracts analyzed yet.</p>
-            <button
-              className="text-primary text-sm font-medium mt-2 hover:underline"
-              onClick={() => navigate("/")}
-              data-testid="button-go-upload"
-            >
-              Upload your first contract
-            </button>
+          <div className="text-center py-16 card-elevated rounded-xl">
+            <ShieldCheck className="w-12 h-12 text-primary/40 mx-auto mb-4" />
+            <p className="text-foreground font-medium">No contracts analyzed yet</p>
+            <p className="text-muted-foreground text-sm mt-1 max-w-sm mx-auto">
+              Upload your first agreement to see risk scores, red flags, and key dates.
+            </p>
+            <Button className="mt-5" onClick={() => navigate("/")} data-testid="button-go-upload">
+              Upload a contract
+            </Button>
           </div>
         )}
       </motion.div>

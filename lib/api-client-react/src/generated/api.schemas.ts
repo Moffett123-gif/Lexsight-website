@@ -87,11 +87,33 @@ export interface Contract {
   /** @nullable */
   parties: string | null;
   fixPaid: boolean;
+  isFavorite: boolean;
   /** @nullable */
   fixedText: string | null;
   redFlags: RedFlag[];
   keyDates: KeyDate[];
   missingClauses: MissingClause[];
+}
+
+export interface AuthCredentials {
+  email: string;
+  /** @minLength 8 */
+  password: string;
+}
+
+export interface User {
+  id: number;
+  email: string;
+  createdAt: string;
+}
+
+export interface AuthResponse {
+  token: string;
+  user: User;
+}
+
+export interface SetFavoriteInput {
+  isFavorite: boolean;
 }
 
 export interface RiskDistribution {
