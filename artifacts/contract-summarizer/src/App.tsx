@@ -8,6 +8,7 @@ import NotFound from "@/pages/not-found";
 import Home from "@/pages/Home";
 import Dashboard from "@/pages/Dashboard";
 import ContractView from "@/pages/ContractView";
+import Privacy from "@/pages/Privacy";
 import { SiteFooter } from "@/components/SiteFooter";
 import { BrandMark } from "@/components/BrandMark";
 
@@ -117,6 +118,8 @@ function Router() {
         <Route path="/" component={Home} />
         <Route path="/dashboard" component={Dashboard} />
         <Route path="/contracts/:id" component={ContractView} />
+        <Route path="/privacy" component={Privacy} />
+        <Route path="/privacy-policy" component={Privacy} />
         <Route component={NotFound} />
       </Switch>
     </Layout>
