@@ -66,7 +66,9 @@ if (staticRoot) {
   const resolved = path.resolve(staticRoot);
   if (fs.existsSync(resolved)) {
     app.use(express.static(resolved));
-    app.get("*", (req, res, next) => {
+    // Express 5 (path-to-regexp v8) rejects a bare "*" path; a regex catch-all
+    // is the version-safe equivalent for the SPA fallback.
+    app.get(/.*/, (req, res, next) => {
       if (req.path.startsWith("/api")) {
         next();
         return;
